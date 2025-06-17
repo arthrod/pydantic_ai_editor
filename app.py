@@ -84,7 +84,11 @@ class IntelligentSupervisor:
 
 # テスト
 if __name__ == "__main__":
-    input_synopsis = "西暦2134年、気候崩壊後の地球では、人類の生存圏は赤道直下のドーム都市に限られていた。若き民俗学者ナオは、辺境に残された“語り部”の村を調査する中で、人類文明の存続を揺るがす神話的記録と遭遇する。"
+    input_synopsis = (
+        "西暦2134年、気候崩壊後の地球では、人類の生存圏は赤道直下のドーム都市に限られていた。"
+        "若き民俗学者ナオは、辺境に残された“語り部”の村を調査する中で、"
+        "人類文明の存続を揺るがす神話的記録と遭遇する。"
+    )
     supervisor = IntelligentSupervisor()
     output = supervisor.refine(input_synopsis)
     print("--- Refined Synopsis ---")
