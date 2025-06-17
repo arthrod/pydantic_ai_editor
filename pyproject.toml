@@ -2,26 +2,15 @@
 name = "dspy-editor"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = [
-    "dspy>=2.6.27",
-]
+dependencies = ["dspy>=2.6.27"]
 
 [dependency-groups]
-dev = [
-    "ruff>=0.11.13",
-    "ty>=0.0.1a10",
-]
+dev = ["mypy>=1.16.1", "ruff>=0.11.13"]
 
-[tool.ty.environment]
-python = "./.venv"
-
-[tool.ty.rules]
-unresolved-attribute = "ignore"
-missing-argument = "ignore"
-unresolved-import = "ignore"
+[tool.mypy]
+cache_dir = ".mypy_cache"
 
 [tool.ruff]
 line-length = 120
 target-version = "py311"
 lint.select = ["E", "F"]
-

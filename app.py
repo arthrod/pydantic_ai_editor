@@ -1,4 +1,4 @@
-import dspy
+import dspy  # type: ignore[import]
 
 # モデルの初期化
 dspy.settings.configure(lm=dspy.OpenAI(model="gpt-4o"))
