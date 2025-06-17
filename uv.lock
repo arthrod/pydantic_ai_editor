@@ -322,8 +322,19 @@ wheels = [
 ]
 
 [[package]]
+name = "dotenv"
+version = "0.9.9"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dotenv" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/b7/545d2c10c1fc15e48653c91efde329a790f2eecfbbf2bd16003b5db2bab0/dotenv-0.9.9-py2.py3-none-any.whl", hash = "sha256:29cf74a087b31dafdb5a446b6d7e11cbce8ed2741540e2339c69fbef92c94ce9", size = 1892, upload-time = "2025-02-19T22:15:01.647Z" },
+]
+
+[[package]]
 name = "dspy"
-version = "2.6.27"
+version = "3.0.0b1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -349,9 +360,9 @@ dependencies = [
     { name = "tqdm" },
     { name = "ujson" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/38/8a/f7ff1a6d3b5294678f13d17ecfc596f49a59e494b190e4e30f7dea7df1dc/dspy-2.6.27.tar.gz", hash = "sha256:de1c4f6f6d127e0efed894e1915dac40f5d5623e7f1cf3d749c98d790066477a", size = 234604, upload-time = "2025-06-03T17:47:13.411Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/24/81/1193bae2573bdfd54f50377651799a3079c02d0e0054d70e10de5bcf0a4d/dspy-3.0.0b1.tar.gz", hash = "sha256:6a81346f58a6c12c7c07b19a4436f29b7db43e2bd7420a5dca3e853b5015dc46", size = 209329, upload-time = "2025-06-11T18:35:18.573Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5a/bb/8a75d44bc1b54dea0fa0428eb52b13e7ee533b85841d2c53a53dfc360646/dspy-2.6.27-py3-none-any.whl", hash = "sha256:54e55fd6999b6a46e09b0e49e8c4b71be7dd56a881e66f7a60b8d657650c1a74", size = 297296, upload-time = "2025-06-03T17:47:11.526Z" },
+    { url = "https://files.pythonhosted.org/packages/58/50/20e7e5074990d0c7d1694a3f14735cb0964948468ae5a523a7a44bb4bd7f/dspy-3.0.0b1-py3-none-any.whl", hash = "sha256:f041bf6bd0f3fcb4d4250195852c786d3b5b207082dc764bf86f1b401545552b", size = 255491, upload-time = "2025-06-11T18:35:17.392Z" },
 ]
 
 [[package]]
@@ -359,20 +370,26 @@ name = "dspy-editor"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "dotenv" },
     { name = "dspy" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "dotenv" },
     { name = "mypy" },
     { name = "ruff" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "dspy", specifier = ">=2.6.27" }]
+requires-dist = [
+    { name = "dotenv", specifier = ">=0.9.9" },
+    { name = "dspy", specifier = "==3.0.0b1" },
+]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "dotenv", specifier = ">=0.9.9" },
     { name = "mypy", specifier = ">=1.16.1" },
     { name = "ruff", specifier = ">=0.11.13" },
 ]

@@ -1,7 +1,11 @@
+from dotenv import load_dotenv
 import dspy  # type: ignore[import]
+import os
+
+load_dotenv()
 
 # モデルの初期化
-dspy.settings.configure(lm=dspy.OpenAI(model="gpt-4o"))
+dspy.settings.configure(lm=dspy.LM("openai/gpt-4o-mini", api_key=os.environ.get("OPENAI_API_KEY")))
 
 # --- 各種モジュール ---
 
