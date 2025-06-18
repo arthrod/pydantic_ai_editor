@@ -11,6 +11,7 @@ class SynopsisState:
     synopsis: str
     turn: int = 0
 
+
 class Decide(BaseNode[SynopsisState, None, str]):
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Academic | Editorial | Author | End[str]:
         if ctx.state.turn >= 3:
@@ -23,21 +24,22 @@ class Decide(BaseNode[SynopsisState, None, str]):
         else:
             return Author()
 
+
 class Academic(BaseNode[SynopsisState]):
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += ' [academic improved]'
+        ctx.state.synopsis += " [academic improved]"
         return Decide()
 
 
 class Editorial(BaseNode[SynopsisState]):
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += ' [editorial improved]'
+        ctx.state.synopsis += " [editorial improved]"
         return Decide()
 
 
 class Author(BaseNode[SynopsisState]):
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += ' [author improved]'
+        ctx.state.synopsis += " [author improved]"
         return Decide()
 
 
