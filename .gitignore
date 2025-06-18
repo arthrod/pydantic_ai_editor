@@ -11,3 +11,4 @@ __pycache__/
 # Misc
 *.log
 .env
+.claude
