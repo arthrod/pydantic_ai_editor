@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import logging
 from pathlib import Path
 from typing import Tuple
 
@@ -10,6 +11,27 @@ from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIModel
 
 load_dotenv()
+
+
+# ログ設定
+def setup_logger():
+    """ログ設定を初期化"""
+    logger = logging.getLogger("proposal_generator")
+    logger.setLevel(logging.INFO)
+
+    # ファイルハンドラー
+    file_handler = logging.FileHandler("logs/app.log", encoding="utf-8")
+    file_handler.setLevel(logging.INFO)
+
+    # フォーマッター
+    formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    file_handler.setFormatter(formatter)
+
+    logger.addHandler(file_handler)
+    return logger
+
+
+logger = setup_logger()
 
 
 class ProposalWorkflow:
@@ -43,6 +65,8 @@ class ProposalWorkflow:
 ## デスクリプション / タグ
 
 ## アウトライン
+それぞれ最低2行ずつの短い段落で、物語の主要な出来事を説明してください。
+
 ### 関心を掴む
 ### 第1プロットポイント（テーマの提示・主人公の劇的な転回と強い動機づけ・ここまで最速で）
 ### 緊迫と期待
@@ -79,18 +103,34 @@ class ProposalWorkflow:
 
     async def create_initial_proposal(self, synopsis: str) -> str:
         """あらすじから初期企画書を作成"""
+        logger.info("=== 作家エージェント：初期企画書作成 ===")
+        logger.info(f"入力あらすじ:\n{synopsis}")
+
         result = await self.writer_agent.run(synopsis)
-        return result.output
+        output = result.output
+
+        logger.info(f"作家エージェント出力:\n{output}")
+        return output
 
     async def get_feedback(self, proposal: str) -> Tuple[str, str]:
         """学者とSFファンからフィードバックを取得"""
         print("学者の意見を取得中...")
-        academic_feedback = await self.academic_agent.run(proposal)
+        logger.info("=== 学者エージェント：フィードバック取得 ===")
+        logger.info(f"入力企画書:\n{proposal}")
+
+        academic_result = await self.academic_agent.run(proposal)
+        academic_feedback = academic_result.output
+        logger.info(f"学者エージェント出力:\n{academic_feedback}")
 
         print("SFファンの批評を取得中...")
-        sf_critique = await self.sf_fan_agent.run(proposal)
+        logger.info("=== SFファンエージェント：批評取得 ===")
+        logger.info(f"入力企画書:\n{proposal}")
 
-        return academic_feedback.output, sf_critique.output
+        sf_result = await self.sf_fan_agent.run(proposal)
+        sf_critique = sf_result.output
+        logger.info(f"SFファンエージェント出力:\n{sf_critique}")
+
+        return academic_feedback, sf_critique
 
     async def revise_proposal(self, proposal: str, academic_feedback: str, sf_critique: str) -> str:
         """フィードバックを反映して企画書を改訂"""
@@ -105,15 +145,27 @@ class ProposalWorkflow:
 【SFファンの批評】
 {sf_critique}
 
-改訂版の企画書を同じフォーマットで出力してください。"""
+改訂版の企画書を同じフォーマットで出力してください。アウトラインについてはより適切なサイズに膨らませてください。"""
+
+        logger.info("=== 作家エージェント：企画書改訂 ===")
+        logger.info(f"改訂プロンプト:\n{prompt}")
 
         result = await self.writer_agent.run(prompt)
-        return result.output
+        output = result.output
+
+        logger.info(f"作家エージェント改訂出力:\n{output}")
+        return output
 
     async def evaluate_proposal(self, proposal: str) -> bool:
         """編集者による企画書評価"""
+        logger.info("=== 編集者エージェント：企画書評価 ===")
+        logger.info(f"評価対象企画書:\n{proposal}")
+
         result = await self.editorial_agent.run(proposal)
-        return result.output
+        output = result.output
+
+        logger.info(f"編集者エージェント評価結果: {output}")
+        return output
 
 
 class FileManager:
@@ -124,10 +176,14 @@ class FileManager:
         """あらすじファイルを読み込み"""
         synopsis_path = Path(filename)
         if not synopsis_path.exists():
-            raise FileNotFoundError(f"ファイル '{synopsis_path}' が見つかりません")
+            error_msg = f"ファイル '{synopsis_path}' が見つかりません"
+            logger.error(error_msg)
+            raise FileNotFoundError(error_msg)
 
         synopsis = synopsis_path.read_text(encoding="utf-8").strip()
         print(f"あらすじを読み込みました: {synopsis_path}")
+        logger.info(f"あらすじファイル読み込み完了: {synopsis_path}")
+        logger.info(f"読み込んだあらすじ:\n{synopsis}")
         return synopsis
 
     @staticmethod
@@ -136,6 +192,8 @@ class FileManager:
         output_path = Path(f"{filename}.{version}")
         output_path.write_text(content, encoding="utf-8")
         print(f"企画書を保存しました: {output_path}")
+        logger.info(f"企画書ファイル保存完了: {output_path}")
+        logger.info(f"保存した企画書内容:\n{content}")
 
 
 class ProposalGenerator:
@@ -146,9 +204,11 @@ class ProposalGenerator:
         self.file_manager = FileManager()
         self.early_evaluation = early_evaluation
         print(f"使用モデル: {model_name}")
+        logger.info(f"ProposalGenerator初期化完了 - モデル: {model_name}, 早期評価: {early_evaluation}")
 
     async def process(self, filename: str) -> None:
         """あらすじファイルを処理して企画書を生成"""
+        logger.info(f"企画書生成プロセス開始 - ファイル: {filename}")
         try:
             # あらすじを読み込み
             synopsis = self.file_manager.load_synopsis(filename)
@@ -159,10 +219,16 @@ class ProposalGenerator:
             # 最大3ターンの改善ループ
             await self._improvement_loop(proposal, filename)
 
+            logger.info("企画書生成プロセス正常終了")
+
         except FileNotFoundError as e:
-            print(f"エラー: {e}")
+            error_msg = f"エラー: {e}"
+            print(error_msg)
+            logger.error(error_msg)
         except Exception as e:
-            print(f"予期しないエラーが発生しました: {e}")
+            error_msg = f"予期しないエラーが発生しました: {e}"
+            print(error_msg)
+            logger.error(error_msg, exc_info=True)
 
     async def _create_initial_proposal(self, synopsis: str, filename: str) -> str:
         """初期企画書を作成"""
@@ -173,8 +239,10 @@ class ProposalGenerator:
 
     async def _improvement_loop(self, proposal: str, filename: str) -> None:
         """改善ループを実行"""
+        logger.info("改善ループ開始")
         for turn in range(1, 4):
             print(f"\n=== ターン {turn} 開始 ===")
+            logger.info(f"=== ターン {turn} 開始 ===")
 
             # フィードバック取得
             academic_feedback, sf_critique = await self.workflow.get_feedback(proposal)
@@ -190,14 +258,18 @@ class ProposalGenerator:
                 needs_revision = await self._evaluate_proposal(proposal)
                 if not needs_revision:
                     print(f"✅ 編集者承認！ターン {turn} で完了しました。")
+                    logger.info(f"編集者承認によりターン {turn} で完了")
                     break
                 else:
                     if turn == 3:
                         print("⚠️ 3ターン達成。これ以上のリライトはありません。")
+                        logger.info("3ターン達成により終了")
                     else:
                         print(f"📝 リライトが必要です。ターン {turn + 1} に進みます...")
+                        logger.info(f"リライト必要によりターン {turn + 1} に進行")
             else:
                 print(f"✅ ターン {turn} 完了。次のターンに進みます。")
+                logger.info(f"ターン {turn} 完了")
 
     async def _evaluate_proposal(self, proposal: str) -> bool:
         """企画書を評価"""
