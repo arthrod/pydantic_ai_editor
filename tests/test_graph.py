@@ -8,7 +8,10 @@ class TestGraph(unittest.TestCase):
     def test_graph_runs(self) -> None:
         state = SynopsisState("hello")
         result = asyncio.run(graph.run(Decide(), state=state))
-        self.assertTrue(result.output.endswith("author improved]"))
+        self.assertEqual(
+            result.output,
+            "hello [academic improved] [editorial improved] [author improved]",
+        )
         self.assertEqual(state.turn, 3)
 
 

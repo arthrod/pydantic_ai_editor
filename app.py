@@ -4,6 +4,8 @@ import asyncio
 from dataclasses import dataclass
 
 from pydantic_graph import BaseNode, End, Graph, GraphRunContext
+from pydantic_ai import Agent
+from pydantic_ai.models.test import TestModel
 
 
 @dataclass
@@ -26,20 +28,29 @@ class Decide(BaseNode[SynopsisState, None, str]):
 
 
 class Academic(BaseNode[SynopsisState]):
+    agent = Agent(TestModel(custom_output_text="[academic improved]"))
+
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += " [academic improved]"
+        result = await self.agent.run(ctx.state.synopsis)
+        ctx.state.synopsis += f" {result.output}"
         return Decide()
 
 
 class Editorial(BaseNode[SynopsisState]):
+    agent = Agent(TestModel(custom_output_text="[editorial improved]"))
+
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += " [editorial improved]"
+        result = await self.agent.run(ctx.state.synopsis)
+        ctx.state.synopsis += f" {result.output}"
         return Decide()
 
 
 class Author(BaseNode[SynopsisState]):
+    agent = Agent(TestModel(custom_output_text="[author improved]"))
+
     async def run(self, ctx: GraphRunContext[SynopsisState, None]) -> Decide:
-        ctx.state.synopsis += " [author improved]"
+        result = await self.agent.run(ctx.state.synopsis)
+        ctx.state.synopsis += f" {result.output}"
         return Decide()
 
 
