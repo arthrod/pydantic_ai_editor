@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import asyncio
 
+from dotenv import load_dotenv
 from pydantic_ai import Agent
-from pydantic_ai.models.test import TestModel
+from pydantic_ai.models.openai import OpenAIModel
+
+load_dotenv()
 
 editorial_agent = Agent(
-    TestModel(),
+    OpenAIModel("gpt-4o-mini"),
     output_type=bool,
-    system_prompt="あなたはプロの編集者です。入力されたあらすじがリライトが必要かを判定してください。"
+    system_prompt="あなたはプロの編集者です。入力されたあらすじがリライトが必要かを判定してください。",
 )
 
 
