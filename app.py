@@ -10,11 +10,13 @@ from pydantic_ai.models.openai import OpenAIModel
 
 load_dotenv()
 
-# Agents
-writer_agent = Agent(
-    OpenAIModel("gpt-4o-mini"),
-    output_type=str,
-    system_prompt="""あなたは経験豊富なSF作家です。あらすじを以下のフォーマットの企画書に変換してください。
+
+def create_agents(model_name: str):
+    """指定されたモデルでエージェントを作成"""
+    writer_agent = Agent(
+        OpenAIModel(model_name),
+        output_type=str,
+        system_prompt="""あなたは経験豊富なSF作家です。あらすじを以下のフォーマットの企画書に変換してください。
 
 ## プレミス
 もし(仮定)、(状況)になったら、(問いかけ)?
@@ -38,46 +40,48 @@ writer_agent = Agent(
 ### 解決
 
 各セクションを具体的に記述し、物語の構造を明確にしてください。""",
-)
+    )
 
-academic_agent = Agent(
-    OpenAIModel("gpt-4o-mini"),
-    output_type=str,
-    system_prompt="あなたは民俗学・社会学の専門家です。企画書を読み、学術的観点から追加できるアイデアや深みを提供してください。文化的背景、社会構造、人類学的視点を含めて具体的な提案をしてください。",
-)
+    academic_agent = Agent(
+        OpenAIModel(model_name),
+        output_type=str,
+        system_prompt="あなたは民俗学・社会学の専門家です。企画書を読み、学術的観点から追加できるアイデアや深みを提供してください。文化的背景、社会構造、人類学的視点を含めて具体的な提案をしてください。",
+    )
 
-sf_fan_agent = Agent(
-    OpenAIModel("gpt-4o-mini"),
-    output_type=str,
-    system_prompt="あなたは経験豊富なSFファンです。企画書を批評し、SF作品としての魅力、独創性、設定の面白さ、読者が引き込まれる要素について評価と改善提案をしてください。",
-)
+    sf_fan_agent = Agent(
+        OpenAIModel(model_name),
+        output_type=str,
+        system_prompt="あなたは経験豊富なSFファンです。企画書を批評し、SF作品としての魅力、独創性、設定の面白さ、読者が引き込まれる要素について評価と改善提案をしてください。",
+    )
 
-editorial_agent = Agent(
-    OpenAIModel("gpt-4o-mini"),
-    output_type=bool,
-    system_prompt="あなたはプロの編集者です。企画書を厳しく評価し、プロの小説として出版できる品質に達しているかを判定してください。これ以上のリライトが必要かどうかをbooleanで返してください。",
-)
+    editorial_agent = Agent(
+        OpenAIModel(model_name),
+        output_type=bool,
+        system_prompt="あなたはプロの編集者です。企画書を厳しく評価し、プロの小説として出版できる品質に達しているかを判定してください。これ以上のリライトが必要かどうかをbooleanで返してください。",
+    )
+
+    return writer_agent, academic_agent, sf_fan_agent, editorial_agent
 
 
-async def create_initial_proposal(synopsis: str) -> str:
+async def create_initial_proposal(writer_agent, synopsis: str) -> str:
     """あらすじを企画書に変換"""
     result = await writer_agent.run(synopsis)
     return result.output
 
 
-async def get_academic_feedback(proposal: str) -> str:
+async def get_academic_feedback(academic_agent, proposal: str) -> str:
     """学者からのフィードバック取得"""
     result = await academic_agent.run(proposal)
     return result.output
 
 
-async def get_sf_critique(proposal: str) -> str:
+async def get_sf_critique(sf_fan_agent, proposal: str) -> str:
     """SFファンからの批評取得"""
     result = await sf_fan_agent.run(proposal)
     return result.output
 
 
-async def revise_proposal(proposal: str, academic_feedback: str, sf_critique: str) -> str:
+async def revise_proposal(writer_agent, proposal: str, academic_feedback: str, sf_critique: str) -> str:
     """フィードバックを反映して企画書を改訂"""
     prompt = f"""以下の企画書を、学者とSFファンの意見を参考に改訂してください。感情の導線に特に注意してください。
 
@@ -99,7 +103,7 @@ async def revise_proposal(proposal: str, academic_feedback: str, sf_critique: st
     return result.output
 
 
-async def needs_rewrite(proposal: str) -> bool:
+async def needs_rewrite(editorial_agent, proposal: str) -> bool:
     """編集者による最終判定"""
     result = await editorial_agent.run(proposal)
     return result.output
@@ -107,13 +111,17 @@ async def needs_rewrite(proposal: str) -> bool:
 
 def save_proposal(content: str, filename: str, version: int) -> None:
     """企画書をファイルに保存"""
-    output_path = Path(f"filename.{version}")
+    output_path = Path(f"{filename}.{version}")
     output_path.write_text(content, encoding="utf-8")
     print(f"企画書を保存しました: {output_path}")
 
 
-async def process_synopsis(filename: str) -> None:
+async def process_synopsis(filename: str, model_name: str) -> None:
     """あらすじファイルを処理するメイン関数"""
+    # エージェントを作成
+    print(f"使用モデル: {model_name}")
+    writer_agent, academic_agent, sf_fan_agent, editorial_agent = create_agents(model_name)
+
     # あらすじファイルを読み込み
     synopsis_path = Path(filename)
     if not synopsis_path.exists():
@@ -125,7 +133,7 @@ async def process_synopsis(filename: str) -> None:
 
     # 初期企画書作成
     print("\n=== 初期企画書作成中 ===")
-    proposal = await create_initial_proposal(synopsis)
+    proposal = await create_initial_proposal(writer_agent, synopsis)
     save_proposal(proposal, filename, 0)
 
     # 最大3ターンのループ
@@ -134,20 +142,20 @@ async def process_synopsis(filename: str) -> None:
 
         # 学者とSFファンからのフィードバック
         print("学者の意見を取得中...")
-        academic_feedback = await get_academic_feedback(proposal)
+        academic_feedback = await get_academic_feedback(academic_agent, proposal)
 
         print("SFファンの批評を取得中...")
-        sf_critique = await get_sf_critique(proposal)
+        sf_critique = await get_sf_critique(sf_fan_agent, proposal)
 
         # 企画書改訂
         print("企画書を改訂中...")
-        proposal = await revise_proposal(proposal, academic_feedback, sf_critique)
+        proposal = await revise_proposal(writer_agent, proposal, academic_feedback, sf_critique)
         save_proposal(proposal, filename, turn)
 
         # 編集者による判定
         if turn > 2:
             print("編集者による判定中...")
-            needs_revision = await needs_rewrite(proposal)
+            needs_revision = await needs_rewrite(editorial_agent, proposal)
         else:
             needs_revision = False
 
@@ -163,10 +171,11 @@ async def process_synopsis(filename: str) -> None:
 def main():
     parser = argparse.ArgumentParser(description="SF小説企画書生成システム")
     parser.add_argument("filename", help="ディレクトリ内のあらすじファイル名")
+    parser.add_argument("model", help="使用するモデルの名前", default="gpt-4o-mini")
 
     args = parser.parse_args()
 
-    asyncio.run(process_synopsis(args.filename))
+    asyncio.run(process_synopsis(args.filename, args.model))
 
 
 if __name__ == "__main__":
