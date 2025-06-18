@@ -141,9 +141,10 @@ class FileManager:
 class ProposalGenerator:
     """企画書生成の全体プロセスを管理"""
 
-    def __init__(self, model_name: str):
+    def __init__(self, model_name: str, early_evaluation: bool = False):
         self.workflow = ProposalWorkflow(model_name)
         self.file_manager = FileManager()
+        self.early_evaluation = early_evaluation
         print(f"使用モデル: {model_name}")
 
     async def process(self, filename: str) -> None:
@@ -183,14 +184,18 @@ class ProposalGenerator:
             proposal = await self.workflow.revise_proposal(proposal, academic_feedback, sf_critique)
             self.file_manager.save_proposal(proposal, filename, turn)
 
-            # 編集者による評価（2ターン目以降）
-            if turn >= 2:
+            # 編集者による評価
+            evaluation_turn = 1 if self.early_evaluation else 2
+            if turn >= evaluation_turn:
                 needs_revision = await self._evaluate_proposal(proposal)
                 if not needs_revision:
                     print(f"✅ 編集者承認！ターン {turn} で完了しました。")
                     break
                 else:
-                    print("⚠️ 3ターン達成。これ以上のリライトはありません。")
+                    if turn == 3:
+                        print("⚠️ 3ターン達成。これ以上のリライトはありません。")
+                    else:
+                        print(f"📝 リライトが必要です。ターン {turn + 1} に進みます...")
             else:
                 print(f"✅ ターン {turn} 完了。次のターンに進みます。")
 
@@ -205,10 +210,11 @@ def main():
     parser = argparse.ArgumentParser(description="SF小説企画書生成システム")
     parser.add_argument("filename", help="ディレクトリ内のあらすじファイル名")
     parser.add_argument("model", help="使用するモデルの名前", default="gpt-4o-mini")
+    parser.add_argument("--early-eval", action="store_true", help="1ターン目から編集者評価を実行（テスト用）")
 
     args = parser.parse_args()
 
-    generator = ProposalGenerator(args.model)
+    generator = ProposalGenerator(args.model, args.early_eval)
     asyncio.run(generator.process(args.filename))
 
 
