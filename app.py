@@ -93,6 +93,9 @@ async def revise_proposal(proposal: str, academic_feedback: str, sf_critique: st
 
 改訂版の企画書を同じフォーマットで出力してください。"""
 
+    print("企画書改訂のためのプロンプト: ")
+    print(prompt)
+    print("\n=== 企画書改訂中 ===")
     result = await writer_agent.run(prompt)
     return result.output
 
@@ -105,7 +108,7 @@ async def needs_rewrite(proposal: str) -> bool:
 
 def save_proposal(content: str, filename: str, version: int) -> None:
     """企画書をファイルに保存"""
-    output_path = Path(f"data/{filename}.{version}")
+    output_path = Path(f"filename.{version}")
     output_path.write_text(content, encoding="utf-8")
     print(f"企画書を保存しました: {output_path}")
 
@@ -113,7 +116,7 @@ def save_proposal(content: str, filename: str, version: int) -> None:
 async def process_synopsis(filename: str) -> None:
     """あらすじファイルを処理するメイン関数"""
     # あらすじファイルを読み込み
-    synopsis_path = Path(f"data/{filename}")
+    synopsis_path = Path(filename)
     if not synopsis_path.exists():
         print(f"エラー: ファイル '{synopsis_path}' が見つかりません")
         return
