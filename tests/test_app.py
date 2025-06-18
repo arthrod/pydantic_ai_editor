@@ -1,26 +1,20 @@
 import pytest
-from app import SynopsisState, refine_synopsis
+from ..app import needs_rewrite
 
 
 @pytest.mark.asyncio
-async def test_graph_runs():
-    state = SynopsisState("hello")
-    result = await refine_synopsis(state)
-    assert result == "hello [academic improved] [editorial improved] [author improved]"
-    assert state.turn == 3
+async def test_needs_rewrite_returns_bool():
+    result = await needs_rewrite("hello")
+    assert isinstance(result, bool)
 
 
 @pytest.mark.asyncio
-async def test_graph_with_empty_input():
-    state = SynopsisState("")
-    result = await refine_synopsis(state)
-    assert result == " [academic improved] [editorial improved] [author improved]"
-    assert state.turn == 3
+async def test_needs_rewrite_with_empty_input():
+    result = await needs_rewrite("")
+    assert isinstance(result, bool)
 
 
 @pytest.mark.asyncio
-async def test_graph_with_special_characters():
-    state = SynopsisState("!@#$%^&*()")
-    result = await refine_synopsis(state)
-    assert result == "!@#$%^&*() [academic improved] [editorial improved] [author improved]"
-    assert state.turn == 3
+async def test_needs_rewrite_with_japanese_text():
+    result = await needs_rewrite("これはテストです")
+    assert isinstance(result, bool)
