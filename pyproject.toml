@@ -2,17 +2,10 @@
 name = "dspy-editor"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = [
-    "dotenv>=0.9.9",
-    "dspy==3.0.0b1",
-]
+dependencies = ["dotenv>=0.9.9", "pydantic-graph>=0.3.1"]
 
 [dependency-groups]
-dev = [
-    "dotenv>=0.9.9",
-    "mypy>=1.16.1",
- "ruff>=0.11.13",
-]
+dev = ["dotenv>=0.9.9", "mypy>=1.16.1", "ruff>=0.11.13"]
 
 [tool.mypy]
 cache_dir = ".mypy_cache"
