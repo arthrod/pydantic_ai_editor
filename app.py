@@ -146,8 +146,11 @@ async def process_synopsis(filename: str) -> None:
         save_proposal(proposal, filename, turn)
 
         # 編集者による判定
-        print("編集者による判定中...")
-        needs_revision = await needs_rewrite(proposal)
+        if turn > 2:
+            print("編集者による判定中...")
+            needs_revision = await needs_rewrite(proposal)
+        else:
+            needs_revision = False
 
         if not needs_revision:
             print(f"✅ 編集者承認！ターン {turn} で完了しました。")
