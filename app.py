@@ -82,7 +82,7 @@ class ProposalWorkflow:
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="あなたは民俗学・社会学の専門家です。企画書を読み、学術的観点から追加できるアイデアや深みを提供してください。文化的背景、社会構造、人類学的視点を含めて具体的な提案をしてください。",
+            system_prompt="あなたは民俗学・社会学の専門家です。企画書を熟読し、学術的観点から追加できるアイデアや深みを提供してください。文化的背景、社会構造、人類学的視点を含めて具体的な提案を批評的に行ってください。",
         )
 
     def _create_sf_fan_agent(self) -> Agent:
@@ -90,7 +90,7 @@ class ProposalWorkflow:
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="あなたは経験豊富なSFファンです。企画書を批評し、SF作品としての魅力、独創性、設定の面白さ、読者が引き込まれる要素について評価と改善提案をしてください。",
+            system_prompt="あなたは経験豊富なSFファンです。企画書を熟読し、SF作品としての魅力、独創性、設定の面白さ、読者が引き込まれる要素について強く批判的に改善提案をしてください。",
         )
 
     def _create_editorial_agent(self) -> Agent:
