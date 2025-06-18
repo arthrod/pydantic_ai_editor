@@ -208,8 +208,8 @@ class ProposalGenerator:
 def main():
     """メイン関数"""
     parser = argparse.ArgumentParser(description="SF小説企画書生成システム")
-    parser.add_argument("filename", help="ディレクトリ内のあらすじファイル名")
-    parser.add_argument("model", help="使用するモデルの名前", default="gpt-4o-mini")
+    parser.add_argument("--filename", help="ディレクトリ内のあらすじファイル名")
+    parser.add_argument("--model", help="使用するモデルの名前", default="gpt-4o-mini")
     parser.add_argument("--early-eval", action="store_true", help="1ターン目から編集者評価を実行（テスト用）")
 
     args = parser.parse_args()
