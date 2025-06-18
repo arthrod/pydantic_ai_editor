@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -163,7 +162,7 @@ async def process_synopsis(filename: str) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="SF小説企画書生成システム")
-    parser.add_argument("filename", help="data/ディレクトリ内のあらすじファイル名")
+    parser.add_argument("filename", help="ディレクトリ内のあらすじファイル名")
 
     args = parser.parse_args()
 
