@@ -6,7 +6,7 @@ from ..app import ProposalWorkflow, FileManager, PromptLoader
 @pytest.fixture
 def workflow():
     """テスト用のワークフローを作成"""
-    return ProposalWorkflow("gpt-4o-mini")
+    return ProposalWorkflow("gpt-4o-mini", "gpt-4o-mini")
 
 
 @pytest.fixture

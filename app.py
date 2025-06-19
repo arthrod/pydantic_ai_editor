@@ -120,8 +120,9 @@ class PromptLoader:
 class ProposalWorkflow:
     """SF小説企画書生成ワークフロー"""
 
-    def __init__(self, model_name: str):
-        self.model_name = model_name
+    def __init__(self, model_name: str, writer_model_name: str):
+        self.model_name = model_name  # 補強・評価エージェント用
+        self.writer_model_name = writer_model_name  # 作家エージェント用
         self.prompt_loader = PromptLoader()
         self.core_preserving_agent = self._create_core_preserving_agent()
         self.writer_agent = self._create_writer_agent()
@@ -142,7 +143,7 @@ class ProposalWorkflow:
         """作家エージェントを作成"""
         prompt = self.prompt_loader.load_prompt("writer_agent")
         return Agent(
-            OpenAIModel(self.model_name),
+            OpenAIModel(self.writer_model_name),
             output_type=str,
             system_prompt=prompt,
         )
@@ -308,12 +309,12 @@ class FileManager:
 class ProposalGenerator:
     """企画書生成の全体プロセスを管理"""
 
-    def __init__(self, model_name: str, early_evaluation: bool = False):
-        self.workflow = ProposalWorkflow(model_name)
+    def __init__(self, model_name: str, writer_model_name: str, early_evaluation: bool = False):
+        self.workflow = ProposalWorkflow(model_name, writer_model_name)
         self.file_manager = FileManager()
         self.early_evaluation = early_evaluation
-        print(f"使用モデル: {model_name}")
-        logger.info(f"🚀 ProposalGenerator初期化完了 - モデル: {model_name}, 早期評価: {early_evaluation}")
+        print(f"使用モデル: {model_name} (作家: {writer_model_name})")
+        logger.info(f"🚀 ProposalGenerator初期化完了 - 共通モデル: {model_name}, 作家モデル: {writer_model_name}, 早期評価: {early_evaluation}")
 
     async def process(self, filename: str) -> None:
         """あらすじファイルを処理して企画書を生成"""
@@ -402,12 +403,16 @@ def main():
     """メイン関数"""
     parser = argparse.ArgumentParser(description="SF小説企画書生成システム")
     parser.add_argument("--filename", help="ディレクトリ内のあらすじファイル名")
-    parser.add_argument("--model", help="使用するモデルの名前", default="gpt-4o-mini")
+    parser.add_argument("--model", help="全エージェント共通のモデル名", default="gpt-4o-mini")
+    parser.add_argument("--writer-model", help="作家エージェント専用のモデル名（未指定時は--modelを使用）")
     parser.add_argument("--early-eval", action="store_true", help="1ターン目から編集者評価を実行（テスト用）")
 
     args = parser.parse_args()
 
-    generator = ProposalGenerator(args.model, args.early_eval)
+    # 作家エージェント用モデルが指定されていない場合は共通モデルを使用
+    writer_model = args.writer_model if args.writer_model else args.model
+
+    generator = ProposalGenerator(args.model, writer_model, args.early_eval)
     asyncio.run(generator.process(args.filename))
 
 
