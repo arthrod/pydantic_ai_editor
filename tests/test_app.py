@@ -1,6 +1,6 @@
 import pytest
 from pathlib import Path
-from ..app import ProposalWorkflow, FileManager
+from ..app import ProposalWorkflow, FileManager, PromptLoader
 
 
 @pytest.fixture
@@ -13,6 +13,12 @@ def workflow():
 def file_manager():
     """テスト用のファイルマネージャーを作成"""
     return FileManager()
+
+
+@pytest.fixture
+def prompt_loader():
+    """テスト用のプロンプトローダーを作成"""
+    return PromptLoader()
 
 
 @pytest.mark.asyncio
@@ -60,6 +66,19 @@ async def test_evaluate_proposal(workflow):
     proposal = "## プレミス\nテスト企画書"
     result = await workflow.evaluate_proposal(proposal)
     assert isinstance(result, bool)
+
+
+def test_prompt_loader(prompt_loader):
+    """プロンプトローダーのテスト"""
+    # 既存のプロンプトファイルを読み込めることを確認
+    core_prompt = prompt_loader.load_prompt("core_preserving_agent")
+    assert isinstance(core_prompt, str)
+    assert len(core_prompt) > 0
+    assert "核となる要素" in core_prompt
+
+    # 存在しないファイルではエラーが発生することを確認
+    with pytest.raises(FileNotFoundError):
+        prompt_loader.load_prompt("nonexistent_agent")
 
 
 def test_save_proposal(file_manager):

@@ -34,11 +34,31 @@ def setup_logger():
 logger = setup_logger()
 
 
+class PromptLoader:
+    """プロンプトファイルを読み込むクラス"""
+
+    def __init__(self, prompts_dir: str = "data/prompts"):
+        self.prompts_dir = Path(prompts_dir)
+
+    def load_prompt(self, agent_name: str) -> str:
+        """指定されたエージェントのプロンプトを読み込み"""
+        prompt_file = self.prompts_dir / f"{agent_name}.txt"
+        if not prompt_file.exists():
+            error_msg = f"プロンプトファイル '{prompt_file}' が見つかりません"
+            logger.error(error_msg)
+            raise FileNotFoundError(error_msg)
+
+        prompt = prompt_file.read_text(encoding="utf-8").strip()
+        logger.info(f"プロンプト読み込み完了: {prompt_file}")
+        return prompt
+
+
 class ProposalWorkflow:
     """SF小説企画書生成ワークフロー"""
 
     def __init__(self, model_name: str):
         self.model_name = model_name
+        self.prompt_loader = PromptLoader()
         self.core_preserving_agent = self._create_core_preserving_agent()
         self.writer_agent = self._create_writer_agent()
         self.academic_agent = self._create_academic_agent()
@@ -47,116 +67,47 @@ class ProposalWorkflow:
 
     def _create_core_preserving_agent(self) -> Agent:
         """核保存エージェントを作成"""
+        prompt = self.prompt_loader.load_prompt("core_preserving_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="""あなたは原作保護の専門家です。あらすじを分析し、以下の核となる要素を特定してください：
-
-## 核となる要素の特定
-1. **中心テーマ** - 作品が伝えたい根本的なメッセージ
-2. **主要キャラクター** - 主人公とキーキャラクターの本質的な特徴
-3. **世界観の根幹** - 設定の中で変更してはいけない基本要素
-4. **物語の核心** - ストーリーの中核となる出来事や転換点
-5. **作者の意図** - 作品に込められた独自の視点や価値観
-
-これらの要素は改訂時に絶対に変更してはいけません。
-フォーマット：
-【核となる要素】
-- 中心テーマ: 
-- 主要キャラクター: 
-- 世界観の根幹: 
-- 物語の核心: 
-- 作者の意図: """,
+            system_prompt=prompt,
         )
 
     def _create_writer_agent(self) -> Agent:
         """作家エージェントを作成"""
+        prompt = self.prompt_loader.load_prompt("writer_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="""あなたは経験豊富なSF作家です。原作の核となる要素を絶対に変更せず、以下のフォーマットの企画書に変換してください。
-
-## 重要な制約
-- 原作の核となる要素（テーマ、主要キャラクター、世界観の根幹、物語の核心、作者の意図）は絶対に変更してはいけません
-- 改訂時は補強意見を参考にしつつも、原作の本質を保持してください
-- 新しい要素を追加する場合は、既存要素と完全に整合性を保ってください
-
-## 企画書フォーマット
-
-## プレミス
-もし(仮定)、(状況)になったら、(問いかけ)?
-
-## ギミック
-
-## 人物
-
-## 日時
-
-## タイトル
-
-## デスクリプション / タグ
-
-## アウトライン
-それぞれ最低2行ずつの短い段落で、物語の主要な出来事を説明してください。
-
-### 関心を掴む
-### 第1プロットポイント（テーマの提示・主人公の劇的な転回と強い動機づけ・ここまで最速で）
-### 緊迫と期待
-### 深まる混乱
-### 第2プロットポイント（ゴールから最も遠いところで打開策を見つける）
-### 解決
-
-各セクションを具体的に記述し、物語の構造を明確にしてください。原作の核となる要素は決して変更しないでください。""",
+            system_prompt=prompt,
         )
 
     def _create_academic_agent(self) -> Agent:
         """学術補強エージェントを作成"""
+        prompt = self.prompt_loader.load_prompt("academic_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="""あなたは学術的深化の専門家です。企画書の既存要素を深掘りして学術的な深みを加えてください。
-
-## 重要な制約
-- 既存の設定やキャラクターを変更してはいけません
-- 新しい要素を追加する場合は、既存要素と矛盾しないようにしてください
-- 原作の核となる要素は絶対に変更しないでください
-
-## 補強の方針
-1. **既存の社会設定**を民俗学・社会学的に深掘り
-2. **既存のキャラクター**の心理的・文化的背景を補強
-3. **既存の世界観**に学術的な裏付けを追加
-4. **既存のテーマ**をより深く探求
-
-改善提案は「既存要素の深化」に限定し、根本的な変更は提案しないでください。""",
+            system_prompt=prompt,
         )
 
     def _create_sf_fan_agent(self) -> Agent:
         """SF補強エージェントを作成"""
+        prompt = self.prompt_loader.load_prompt("sf_fan_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
-            system_prompt="""あなたはSF要素の補強専門家です。企画書の既存SF要素を深掘りして魅力を高めてください。
-
-## 重要な制約
-- 既存の設定やキャラクターを変更してはいけません
-- 新しいSF要素を追加する場合は、既存要素と整合性を保ってください
-- 原作の核となる要素は絶対に変更しないでください
-
-## 補強の方針
-1. **既存のSF設定**に科学的根拠や技術的詳細を追加
-2. **既存のガジェット**の動作原理や社会的影響を深掘り
-3. **既存の世界観**にSF的な説得力を追加
-4. **既存のテーマ**をSF的観点から深化
-
-改善提案は「既存SF要素の魅力向上」に限定し、設定の根本的変更は提案しないでください。""",
+            system_prompt=prompt,
         )
 
     def _create_editorial_agent(self) -> Agent:
         """編集者エージェントを作成"""
+        prompt = self.prompt_loader.load_prompt("editorial_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=bool,
-            system_prompt="あなたはプロの編集者です。企画書を厳しく評価し、プロの小説として出版できる品質に達しているかを判定してください。これ以上のリライトが必要かどうかをbooleanで返してください。",
+            system_prompt=prompt,
         )
 
     async def analyze_core_elements(self, synopsis: str) -> str:
