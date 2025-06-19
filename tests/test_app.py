@@ -1,66 +1,77 @@
 import pytest
 from pathlib import Path
-from ..app import (
-    create_initial_proposal,
-    get_academic_feedback,
-    get_sf_critique,
-    revise_proposal,
-    needs_rewrite,
-    save_proposal
-)
+from ..app import ProposalWorkflow, FileManager
+
+
+@pytest.fixture
+def workflow():
+    """テスト用のワークフローを作成"""
+    return ProposalWorkflow("gpt-4o-mini")
+
+
+@pytest.fixture
+def file_manager():
+    """テスト用のファイルマネージャーを作成"""
+    return FileManager()
 
 
 @pytest.mark.asyncio
-async def test_create_initial_proposal():
+async def test_analyze_core_elements(workflow):
     synopsis = "テストのあらすじです"
-    result = await create_initial_proposal(synopsis)
+    result = await workflow.analyze_core_elements(synopsis)
+    assert isinstance(result, str)
+    assert len(result) > 0
+    assert "核となる要素" in result
+
+
+@pytest.mark.asyncio
+async def test_create_initial_proposal(workflow):
+    synopsis = "テストのあらすじです"
+    core_elements = "【核となる要素】\n- 中心テーマ: テスト"
+    result = await workflow.create_initial_proposal(synopsis, core_elements)
     assert isinstance(result, str)
     assert len(result) > 0
 
 
 @pytest.mark.asyncio
-async def test_academic_feedback():
+async def test_academic_feedback(workflow):
     proposal = "## プレミス\nテスト企画書"
-    result = await get_academic_feedback(proposal)
-    assert isinstance(result, str)
-    assert len(result) > 0
+    result = await workflow.get_feedback(proposal)
+    academic_feedback, sf_critique = result
+    assert isinstance(academic_feedback, str)
+    assert isinstance(sf_critique, str)
+    assert len(academic_feedback) > 0
+    assert len(sf_critique) > 0
 
 
 @pytest.mark.asyncio
-async def test_sf_critique():
-    proposal = "## プレミス\nテスト企画書"
-    result = await get_sf_critique(proposal)
-    assert isinstance(result, str)
-    assert len(result) > 0
-
-
-@pytest.mark.asyncio
-async def test_revise_proposal():
+async def test_revise_proposal(workflow):
     proposal = "## プレミス\nテスト企画書"
     academic_feedback = "学者の意見"
     sf_critique = "SFファンの批評"
-    result = await revise_proposal(proposal, academic_feedback, sf_critique)
+    core_elements = "【核となる要素】\n- 中心テーマ: テスト"
+    result = await workflow.revise_proposal(proposal, academic_feedback, sf_critique, core_elements)
     assert isinstance(result, str)
     assert len(result) > 0
 
 
 @pytest.mark.asyncio
-async def test_needs_rewrite():
+async def test_evaluate_proposal(workflow):
     proposal = "## プレミス\nテスト企画書"
-    result = await needs_rewrite(proposal)
+    result = await workflow.evaluate_proposal(proposal)
     assert isinstance(result, bool)
 
 
-def test_save_proposal():
+def test_save_proposal(file_manager):
     test_content = "テスト企画書"
     test_filename = "test.txt"
     test_version = 0
-    
-    save_proposal(test_content, test_filename, test_version)
-    
-    output_path = Path(f"data/{test_filename}.{test_version}")
+
+    file_manager.save_proposal(test_content, test_filename, test_version)
+
+    output_path = Path(f"{test_filename}.{test_version}")
     assert output_path.exists()
     assert output_path.read_text(encoding="utf-8") == test_content
-    
+
     # Clean up
     output_path.unlink()
