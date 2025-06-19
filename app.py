@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Tuple
 
+import coloredlogs
 from dotenv import load_dotenv
 from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIModel
@@ -19,16 +20,79 @@ def setup_logger():
     logger = logging.getLogger("proposal_generator")
     logger.setLevel(logging.INFO)
 
+    # logsディレクトリが存在しない場合は作成
+    Path("logs").mkdir(exist_ok=True)
+
     # ファイルハンドラー
     file_handler = logging.FileHandler("logs/app.log", encoding="utf-8")
     file_handler.setLevel(logging.INFO)
 
-    # フォーマッター
-    formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
-    file_handler.setFormatter(formatter)
+    # ファイル用フォーマッター（色なし）
+    file_formatter = logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    file_handler.setFormatter(file_formatter)
+
+    # コンソール用カラーログ設定
+    coloredlogs.install(
+        level="INFO",
+        logger=logger,
+        fmt="%(asctime)s %(name)s[%(process)d] %(levelname)s %(message)s",
+        field_styles={
+            "asctime": {"color": "green"},
+            "name": {"color": "blue"},
+            "levelname": {"color": "magenta", "bold": True},
+            "process": {"color": "cyan"},
+        },
+        level_styles={
+            "debug": {"color": "cyan"},
+            "info": {"color": "white"},
+            "warning": {"color": "yellow"},
+            "error": {"color": "red"},
+            "critical": {"color": "red", "bold": True},
+        },
+    )
 
     logger.addHandler(file_handler)
     return logger
+
+
+def log_agent_output(agent_name: str, input_text: str, output_text: str, logger: logging.Logger):
+    """エージェントの入出力をログに記録"""
+    # エージェント別の色設定
+    agent_colors = {
+        "核保存エージェント": "🔒",
+        "作家エージェント": "✍️",
+        "学術補強エージェント": "📚",
+        "SF補強エージェント": "🚀",
+        "編集者エージェント": "✂️",
+    }
+
+    icon = agent_colors.get(agent_name, "🤖")
+
+    logger.info(f"{icon} === {agent_name} 実行開始 ===")
+    logger.info(f"{icon} 入力: {input_text[:100]}{'...' if len(input_text) > 100 else ''}")
+    logger.info(f"{icon} 出力: {output_text[:200]}{'...' if len(output_text) > 200 else ''}")
+    logger.info(f"{icon} === {agent_name} 実行完了 ===")
+
+
+def log_llm_response(agent_name: str, full_response: str, logger: logging.Logger):
+    """LLMの完全なレスポンスをログに記録"""
+    agent_colors = {
+        "核保存エージェント": "🔒",
+        "作家エージェント": "✍️",
+        "学術補強エージェント": "📚",
+        "SF補強エージェント": "🚀",
+        "編集者エージェント": "✂️",
+    }
+
+    icon = agent_colors.get(agent_name, "🤖")
+
+    logger.info(f"{icon} === {agent_name} 完全出力 ===")
+    for i, line in enumerate(full_response.split("\n"), 1):
+        if line.strip():
+            logger.info(f"{icon} {i:03d}: {line}")
+    logger.info(f"{icon} === 出力終了 ===\n")
 
 
 logger = setup_logger()
@@ -112,18 +176,19 @@ class ProposalWorkflow:
 
     async def analyze_core_elements(self, synopsis: str) -> str:
         """あらすじから核となる要素を分析"""
-        logger.info("=== 核保存エージェント：要素分析 ===")
-        logger.info(f"入力あらすじ:\n{synopsis}")
+        agent_name = "核保存エージェント"
 
         result = await self.core_preserving_agent.run(synopsis)
         core_elements = result.output
 
-        logger.info(f"核保存エージェント出力:\n{core_elements}")
+        log_agent_output(agent_name, synopsis, core_elements, logger)
+        log_llm_response(agent_name, core_elements, logger)
+
         return core_elements
 
     async def create_initial_proposal(self, synopsis: str, core_elements: str) -> str:
         """あらすじから初期企画書を作成"""
-        logger.info("=== 作家エージェント：初期企画書作成 ===")
+        agent_name = "作家エージェント"
 
         prompt = f"""以下のあらすじを企画書に変換してください。核となる要素は絶対に変更しないでください。
 
@@ -135,36 +200,40 @@ class ProposalWorkflow:
 
 上記の核となる要素を保持しながら企画書を作成してください。"""
 
-        logger.info(f"作家エージェント入力:\n{prompt}")
-
         result = await self.writer_agent.run(prompt)
         output = result.output
 
-        logger.info(f"作家エージェント出力:\n{output}")
+        log_agent_output(agent_name, prompt, output, logger)
+        log_llm_response(agent_name, output, logger)
+
         return output
 
     async def get_feedback(self, proposal: str) -> Tuple[str, str]:
         """学者とSFファンからフィードバックを取得"""
         print("学者の意見を取得中...")
-        logger.info("=== 学者エージェント：フィードバック取得 ===")
-        logger.info(f"入力企画書:\n{proposal}")
+        academic_agent_name = "学術補強エージェント"
 
         academic_result = await self.academic_agent.run(proposal)
         academic_feedback = academic_result.output
-        logger.info(f"学者エージェント出力:\n{academic_feedback}")
+
+        log_agent_output(academic_agent_name, proposal, academic_feedback, logger)
+        log_llm_response(academic_agent_name, academic_feedback, logger)
 
         print("SFファンの批評を取得中...")
-        logger.info("=== SFファンエージェント：批評取得 ===")
-        logger.info(f"入力企画書:\n{proposal}")
+        sf_agent_name = "SF補強エージェント"
 
         sf_result = await self.sf_fan_agent.run(proposal)
         sf_critique = sf_result.output
-        logger.info(f"SFファンエージェント出力:\n{sf_critique}")
+
+        log_agent_output(sf_agent_name, proposal, sf_critique, logger)
+        log_llm_response(sf_agent_name, sf_critique, logger)
 
         return academic_feedback, sf_critique
 
     async def revise_proposal(self, proposal: str, academic_feedback: str, sf_critique: str, core_elements: str) -> str:
         """フィードバックを反映して企画書を改訂"""
+        agent_name = "作家エージェント"
+
         prompt = f"""以下の企画書を、補強エージェントの意見を参考に改訂してください。核となる要素は絶対に変更しないでください。
 
 【現在の企画書】
@@ -187,24 +256,24 @@ class ProposalWorkflow:
 
 改訂版の企画書を同じフォーマットで出力してください。"""
 
-        logger.info("=== 作家エージェント：企画書改訂 ===")
-        logger.info(f"改訂プロンプト:\n{prompt}")
-
         result = await self.writer_agent.run(prompt)
         output = result.output
 
-        logger.info(f"作家エージェント改訂出力:\n{output}")
+        log_agent_output(f"{agent_name}（改訂）", prompt, output, logger)
+        log_llm_response(f"{agent_name}（改訂）", output, logger)
+
         return output
 
     async def evaluate_proposal(self, proposal: str) -> bool:
         """編集者による企画書評価"""
-        logger.info("=== 編集者エージェント：企画書評価 ===")
-        logger.info(f"評価対象企画書:\n{proposal}")
+        agent_name = "編集者エージェント"
 
         result = await self.editorial_agent.run(proposal)
         output = result.output
 
-        logger.info(f"編集者エージェント評価結果: {output}")
+        log_agent_output(agent_name, proposal, str(output), logger)
+        log_llm_response(agent_name, str(output), logger)
+
         return output
 
 
@@ -217,13 +286,13 @@ class FileManager:
         synopsis_path = Path(filename)
         if not synopsis_path.exists():
             error_msg = f"ファイル '{synopsis_path}' が見つかりません"
-            logger.error(error_msg)
+            logger.error(f"❌ {error_msg}")
             raise FileNotFoundError(error_msg)
 
         synopsis = synopsis_path.read_text(encoding="utf-8").strip()
         print(f"あらすじを読み込みました: {synopsis_path}")
-        logger.info(f"あらすじファイル読み込み完了: {synopsis_path}")
-        logger.info(f"読み込んだあらすじ:\n{synopsis}")
+        logger.info(f"📖 あらすじファイル読み込み完了: {synopsis_path}")
+        logger.info(f"📖 読み込んだあらすじ: {synopsis[:100]}{'...' if len(synopsis) > 100 else ''}")
         return synopsis
 
     @staticmethod
@@ -232,8 +301,8 @@ class FileManager:
         output_path = Path(f"{filename}.{version}")
         output_path.write_text(content, encoding="utf-8")
         print(f"企画書を保存しました: {output_path}")
-        logger.info(f"企画書ファイル保存完了: {output_path}")
-        logger.info(f"保存した企画書内容:\n{content}")
+        logger.info(f"💾 企画書ファイル保存完了: {output_path}")
+        logger.info(f"💾 保存した企画書内容: {content[:100]}{'...' if len(content) > 100 else ''}")
 
 
 class ProposalGenerator:
@@ -244,11 +313,11 @@ class ProposalGenerator:
         self.file_manager = FileManager()
         self.early_evaluation = early_evaluation
         print(f"使用モデル: {model_name}")
-        logger.info(f"ProposalGenerator初期化完了 - モデル: {model_name}, 早期評価: {early_evaluation}")
+        logger.info(f"🚀 ProposalGenerator初期化完了 - モデル: {model_name}, 早期評価: {early_evaluation}")
 
     async def process(self, filename: str) -> None:
         """あらすじファイルを処理して企画書を生成"""
-        logger.info(f"企画書生成プロセス開始 - ファイル: {filename}")
+        logger.info(f"🎬 企画書生成プロセス開始 - ファイル: {filename}")
         try:
             # あらすじを読み込み
             synopsis = self.file_manager.load_synopsis(filename)
@@ -262,14 +331,14 @@ class ProposalGenerator:
             # 最大3ターンの改善ループ
             await self._improvement_loop(proposal, core_elements, filename)
 
-            logger.info("企画書生成プロセス正常終了")
+            logger.info("✅ 企画書生成プロセス正常終了")
 
         except FileNotFoundError as e:
-            error_msg = f"エラー: {e}"
+            error_msg = f"❌ エラー: {e}"
             print(error_msg)
             logger.error(error_msg)
         except Exception as e:
-            error_msg = f"予期しないエラーが発生しました: {e}"
+            error_msg = f"💥 予期しないエラーが発生しました: {e}"
             print(error_msg)
             logger.error(error_msg, exc_info=True)
 
@@ -291,10 +360,10 @@ class ProposalGenerator:
 
     async def _improvement_loop(self, proposal: str, core_elements: str, filename: str) -> None:
         """改善ループを実行"""
-        logger.info("改善ループ開始")
+        logger.info("🔄 改善ループ開始")
         for turn in range(1, 4):
             print(f"\n=== ターン {turn} 開始 ===")
-            logger.info(f"=== ターン {turn} 開始 ===")
+            logger.info(f"🔄 === ターン {turn} 開始 ===")
 
             # フィードバック取得
             academic_feedback, sf_critique = await self.workflow.get_feedback(proposal)
@@ -310,18 +379,18 @@ class ProposalGenerator:
                 needs_revision = await self._evaluate_proposal(proposal)
                 if not needs_revision:
                     print(f"✅ 編集者承認！ターン {turn} で完了しました。")
-                    logger.info(f"編集者承認によりターン {turn} で完了")
+                    logger.info(f"🎉 編集者承認によりターン {turn} で完了")
                     break
                 else:
                     if turn == 3:
                         print("⚠️ 3ターン達成。これ以上のリライトはありません。")
-                        logger.info("3ターン達成により終了")
+                        logger.info("⏹️ 3ターン達成により終了")
                     else:
                         print(f"📝 リライトが必要です。ターン {turn + 1} に進みます...")
-                        logger.info(f"リライト必要によりターン {turn + 1} に進行")
+                        logger.info(f"🔄 リライト必要によりターン {turn + 1} に進行")
             else:
                 print(f"✅ ターン {turn} 完了。次のターンに進みます。")
-                logger.info(f"ターン {turn} 完了")
+                logger.info(f"✅ ターン {turn} 完了")
 
     async def _evaluate_proposal(self, proposal: str) -> bool:
         """企画書を評価"""
