@@ -64,7 +64,10 @@ def log_agent_output(agent_name: str, input_text: str, output_text: str, logger:
         "核保存エージェント": "🔒",
         "作家エージェント": "✍️",
         "学術補強エージェント": "📚",
+        "学術革新エージェント": "🧬",
         "SF補強エージェント": "🚀",
+        "SF革命エージェント": "💥",
+        "破壊的革新エージェント": "⚡",
         "編集者エージェント": "✂️",
     }
 
@@ -82,7 +85,10 @@ def log_llm_response(agent_name: str, full_response: str, logger: logging.Logger
         "核保存エージェント": "🔒",
         "作家エージェント": "✍️",
         "学術補強エージェント": "📚",
+        "学術革新エージェント": "🧬",
         "SF補強エージェント": "🚀",
+        "SF革命エージェント": "💥",
+        "破壊的革新エージェント": "⚡",
         "編集者エージェント": "✂️",
     }
 
@@ -120,14 +126,16 @@ class PromptLoader:
 class ProposalWorkflow:
     """SF小説企画書生成ワークフロー"""
 
-    def __init__(self, model_name: str, writer_model_name: str):
+    def __init__(self, model_name: str, writer_model_name: str, creative_mode: bool = False):
         self.model_name = model_name  # 補強・評価エージェント用
         self.writer_model_name = writer_model_name  # 作家エージェント用
+        self.creative_mode = creative_mode  # クリエイティブモード
         self.prompt_loader = PromptLoader()
         self.core_preserving_agent = self._create_core_preserving_agent()
         self.writer_agent = self._create_writer_agent()
         self.academic_agent = self._create_academic_agent()
         self.sf_fan_agent = self._create_sf_fan_agent()
+        self.innovation_agent = self._create_innovation_agent() if creative_mode else None
         self.editorial_agent = self._create_editorial_agent()
 
     def _create_core_preserving_agent(self) -> Agent:
@@ -141,7 +149,8 @@ class ProposalWorkflow:
 
     def _create_writer_agent(self) -> Agent:
         """作家エージェントを作成"""
-        prompt = self.prompt_loader.load_prompt("writer_agent")
+        prompt_file = "creative_writer_agent" if self.creative_mode else "writer_agent"
+        prompt = self.prompt_loader.load_prompt(prompt_file)
         return Agent(
             OpenAIModel(self.writer_model_name),
             output_type=str,
@@ -150,7 +159,8 @@ class ProposalWorkflow:
 
     def _create_academic_agent(self) -> Agent:
         """学術補強エージェントを作成"""
-        prompt = self.prompt_loader.load_prompt("academic_agent")
+        prompt_file = "creative_academic_agent" if self.creative_mode else "academic_agent"
+        prompt = self.prompt_loader.load_prompt(prompt_file)
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
@@ -159,7 +169,17 @@ class ProposalWorkflow:
 
     def _create_sf_fan_agent(self) -> Agent:
         """SF補強エージェントを作成"""
-        prompt = self.prompt_loader.load_prompt("sf_fan_agent")
+        prompt_file = "creative_sf_fan_agent" if self.creative_mode else "sf_fan_agent"
+        prompt = self.prompt_loader.load_prompt(prompt_file)
+        return Agent(
+            OpenAIModel(self.model_name),
+            output_type=str,
+            system_prompt=prompt,
+        )
+
+    def _create_innovation_agent(self) -> Agent:
+        """革新エージェントを作成（クリエイティブモード専用）"""
+        prompt = self.prompt_loader.load_prompt("creative_innovation_agent")
         return Agent(
             OpenAIModel(self.model_name),
             output_type=str,
@@ -187,11 +207,21 @@ class ProposalWorkflow:
 
         return core_elements
 
-    async def create_initial_proposal(self, synopsis: str, core_elements: str) -> str:
+    async def create_initial_proposal(self, synopsis: str, core_elements: str = None) -> str:
         """あらすじから初期企画書を作成"""
         agent_name = "作家エージェント"
 
-        prompt = f"""以下のあらすじを企画書に変換してください。核となる要素は絶対に変更しないでください。
+        if self.creative_mode:
+            # クリエイティブモード: 原作を踏み台として自由に創作
+            prompt = f"""以下のあらすじを踏み台として、全く新しい革命的な企画書を作成してください。
+
+【参考あらすじ（自由に変更可能）】
+{synopsis}
+
+原作の制約は一切ありません。想像力を最大限に解放し、爆発的で革新的なアイデアで企画書を作成してください。"""
+        else:
+            # 通常モード: 核要素を保持
+            prompt = f"""以下のあらすじを企画書に変換してください。核となる要素は絶対に変更しないでください。
 
 【あらすじ】
 {synopsis}
@@ -209,10 +239,10 @@ class ProposalWorkflow:
 
         return output
 
-    async def get_feedback(self, proposal: str) -> Tuple[str, str]:
+    async def get_feedback(self, proposal: str) -> Tuple[str, str, str]:
         """学者とSFファンからフィードバックを取得"""
         print("学者の意見を取得中...")
-        academic_agent_name = "学術補強エージェント"
+        academic_agent_name = "学術補強エージェント" if not self.creative_mode else "学術革新エージェント"
 
         academic_result = await self.academic_agent.run(proposal)
         academic_feedback = academic_result.output
@@ -221,7 +251,7 @@ class ProposalWorkflow:
         log_llm_response(academic_agent_name, academic_feedback, logger)
 
         print("SFファンの批評を取得中...")
-        sf_agent_name = "SF補強エージェント"
+        sf_agent_name = "SF補強エージェント" if not self.creative_mode else "SF革命エージェント"
 
         sf_result = await self.sf_fan_agent.run(proposal)
         sf_critique = sf_result.output
@@ -229,13 +259,50 @@ class ProposalWorkflow:
         log_agent_output(sf_agent_name, proposal, sf_critique, logger)
         log_llm_response(sf_agent_name, sf_critique, logger)
 
-        return academic_feedback, sf_critique
+        # クリエイティブモードでは革新エージェントからの爆発的アイデアも取得
+        innovation_feedback = ""
+        if self.creative_mode:
+            print("破壊的イノベーターの提案を取得中...")
+            innovation_agent_name = "破壊的革新エージェント"
+            
+            innovation_result = await self.innovation_agent.run(proposal)
+            innovation_feedback = innovation_result.output
+            
+            log_agent_output(innovation_agent_name, proposal, innovation_feedback, logger)
+            log_llm_response(innovation_agent_name, innovation_feedback, logger)
 
-    async def revise_proposal(self, proposal: str, academic_feedback: str, sf_critique: str, core_elements: str) -> str:
+        return academic_feedback, sf_critique, innovation_feedback
+
+    async def revise_proposal(self, proposal: str, academic_feedback: str, sf_critique: str, innovation_feedback: str = "", core_elements: str = None) -> str:
         """フィードバックを反映して企画書を改訂"""
         agent_name = "作家エージェント"
 
-        prompt = f"""以下の企画書を、補強エージェントの意見を参考に改訂してください。核となる要素は絶対に変更しないでください。
+        if self.creative_mode:
+            # クリエイティブモード: 爆発的アイデアで大胆に改訂
+            prompt = f"""以下の企画書を、革新的な意見を参考に爆発的に改訂してください。制約は一切ありません。
+
+【現在の企画書】
+{proposal}
+
+【学術革新の意見】
+{academic_feedback}
+
+【SF革命の意見】
+{sf_critique}
+
+【破壊的革新の提案】
+{innovation_feedback}
+
+## 改訂の方針
+- 既存の概念を根底から覆してください
+- 爆発的で革命的なアイデアを積極的に採用してください
+- 読者の常識を完全に破壊する作品を目指してください
+- 制約、論理、常識を全て無視してください
+
+改訂版の企画書を同じフォーマットで出力してください。"""
+        else:
+            # 通常モード: 核要素を保持して改訂
+            prompt = f"""以下の企画書を、補強エージェントの意見を参考に改訂してください。核となる要素は絶対に変更しないでください。
 
 【現在の企画書】
 {proposal}
@@ -309,12 +376,15 @@ class FileManager:
 class ProposalGenerator:
     """企画書生成の全体プロセスを管理"""
 
-    def __init__(self, model_name: str, writer_model_name: str, early_evaluation: bool = False):
-        self.workflow = ProposalWorkflow(model_name, writer_model_name)
+    def __init__(self, model_name: str, writer_model_name: str, creative_mode: bool = False, early_evaluation: bool = False):
+        self.workflow = ProposalWorkflow(model_name, writer_model_name, creative_mode)
         self.file_manager = FileManager()
+        self.creative_mode = creative_mode
         self.early_evaluation = early_evaluation
-        print(f"使用モデル: {model_name} (作家: {writer_model_name})")
-        logger.info(f"🚀 ProposalGenerator初期化完了 - 共通モデル: {model_name}, 作家モデル: {writer_model_name}, 早期評価: {early_evaluation}")
+        
+        mode_text = "🎨 クリエイティブモード" if creative_mode else "🔒 原作尊重モード"
+        print(f"使用モデル: {model_name} (作家: {writer_model_name}) - {mode_text}")
+        logger.info(f"🚀 ProposalGenerator初期化完了 - 共通モデル: {model_name}, 作家モデル: {writer_model_name}, {mode_text}, 早期評価: {early_evaluation}")
 
     async def process(self, filename: str) -> None:
         """あらすじファイルを処理して企画書を生成"""
@@ -323,8 +393,10 @@ class ProposalGenerator:
             # あらすじを読み込み
             synopsis = self.file_manager.load_synopsis(filename)
 
-            # 核となる要素を分析
-            core_elements = await self._analyze_core_elements(synopsis, filename)
+            # 核となる要素を分析（クリエイティブモードでは分析のみ、保護はしない）
+            core_elements = None
+            if not self.creative_mode:
+                core_elements = await self._analyze_core_elements(synopsis, filename)
 
             # 初期企画書作成
             proposal = await self._create_initial_proposal(synopsis, core_elements, filename)
@@ -354,7 +426,8 @@ class ProposalGenerator:
 
     async def _create_initial_proposal(self, synopsis: str, core_elements: str, filename: str) -> str:
         """初期企画書を作成"""
-        print("\n=== 初期企画書作成中 ===")
+        mode_text = "🎨 革新的企画書作成中" if self.creative_mode else "🔒 初期企画書作成中"
+        print(f"\n=== {mode_text} ===")
         proposal = await self.workflow.create_initial_proposal(synopsis, core_elements)
         self.file_manager.save_proposal(proposal, filename, 0)
         return proposal
@@ -367,11 +440,12 @@ class ProposalGenerator:
             logger.info(f"🔄 === ターン {turn} 開始 ===")
 
             # フィードバック取得
-            academic_feedback, sf_critique = await self.workflow.get_feedback(proposal)
+            academic_feedback, sf_critique, innovation_feedback = await self.workflow.get_feedback(proposal)
 
             # 企画書改訂
-            print("企画書を改訂中...")
-            proposal = await self.workflow.revise_proposal(proposal, academic_feedback, sf_critique, core_elements)
+            revision_text = "🎨 爆発的改訂中..." if self.creative_mode else "🔒 企画書を改訂中..."
+            print(revision_text)
+            proposal = await self.workflow.revise_proposal(proposal, academic_feedback, sf_critique, innovation_feedback, core_elements)
             self.file_manager.save_proposal(proposal, filename, turn)
 
             # 編集者による評価
@@ -405,6 +479,7 @@ def main():
     parser.add_argument("--filename", help="ディレクトリ内のあらすじファイル名")
     parser.add_argument("--model", help="全エージェント共通のモデル名", default="gpt-4o-mini")
     parser.add_argument("--writer-model", help="作家エージェント専用のモデル名（未指定時は--modelを使用）")
+    parser.add_argument("--creative-mode", action="store_true", help="原作を尊重せず爆発的アイデアで大胆に変更するモード")
     parser.add_argument("--early-eval", action="store_true", help="1ターン目から編集者評価を実行（テスト用）")
 
     args = parser.parse_args()
@@ -412,7 +487,7 @@ def main():
     # 作家エージェント用モデルが指定されていない場合は共通モデルを使用
     writer_model = args.writer_model if args.writer_model else args.model
 
-    generator = ProposalGenerator(args.model, writer_model, args.early_eval)
+    generator = ProposalGenerator(args.model, writer_model, args.creative_mode, args.early_eval)
     asyncio.run(generator.process(args.filename))
 
 

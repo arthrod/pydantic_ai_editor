@@ -6,7 +6,12 @@ from ..app import ProposalWorkflow, FileManager, PromptLoader
 @pytest.fixture
 def workflow():
     """テスト用のワークフローを作成"""
-    return ProposalWorkflow("gpt-4o-mini", "gpt-4o-mini")
+    return ProposalWorkflow("gpt-4o-mini", "gpt-4o-mini", False)
+
+@pytest.fixture
+def creative_workflow():
+    """テスト用のクリエイティブワークフローを作成"""
+    return ProposalWorkflow("gpt-4o-mini", "gpt-4o-mini", True)
 
 
 @pytest.fixture
@@ -43,11 +48,25 @@ async def test_create_initial_proposal(workflow):
 async def test_academic_feedback(workflow):
     proposal = "## プレミス\nテスト企画書"
     result = await workflow.get_feedback(proposal)
-    academic_feedback, sf_critique = result
+    academic_feedback, sf_critique, innovation_feedback = result
     assert isinstance(academic_feedback, str)
     assert isinstance(sf_critique, str)
     assert len(academic_feedback) > 0
     assert len(sf_critique) > 0
+    # 通常モードでは革新フィードバックは空
+    assert innovation_feedback == ""
+
+@pytest.mark.asyncio
+async def test_creative_feedback(creative_workflow):
+    proposal = "## プレミス\nテスト企画書"
+    result = await creative_workflow.get_feedback(proposal)
+    academic_feedback, sf_critique, innovation_feedback = result
+    assert isinstance(academic_feedback, str)
+    assert isinstance(sf_critique, str)
+    assert isinstance(innovation_feedback, str)
+    assert len(academic_feedback) > 0
+    assert len(sf_critique) > 0
+    assert len(innovation_feedback) > 0
 
 
 @pytest.mark.asyncio
@@ -55,8 +74,9 @@ async def test_revise_proposal(workflow):
     proposal = "## プレミス\nテスト企画書"
     academic_feedback = "学者の意見"
     sf_critique = "SFファンの批評"
+    innovation_feedback = ""
     core_elements = "【核となる要素】\n- 中心テーマ: テスト"
-    result = await workflow.revise_proposal(proposal, academic_feedback, sf_critique, core_elements)
+    result = await workflow.revise_proposal(proposal, academic_feedback, sf_critique, innovation_feedback, core_elements)
     assert isinstance(result, str)
     assert len(result) > 0
 
